@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jujutsu Kaisen — Shinjuku Showdown (Demo)</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #0a0a12; font-family: 'Segoe UI', system-ui, sans-serif; }
+    #app { position: fixed; inset: 0; }
+    canvas { display: block; }
+
+    .ui { position: fixed; color: #e8ecff; user-select: none; pointer-events: none; z-index: 10; }
+
+    #help {
+      left: 16px; bottom: 16px; background: rgba(10, 12, 24, 0.72);
+      border: 1px solid rgba(120, 160, 255, 0.35); border-radius: 10px;
+      padding: 12px 16px; font-size: 13px; line-height: 1.55; max-width: 340px;
+      backdrop-filter: blur(4px);
+    }
+    #help h3 { margin: 0 0 6px; font-size: 13px; color: #9db8ff; letter-spacing: 1px; text-transform: uppercase; }
+    #help .k { display: inline-block; min-width: 30px; padding: 0 6px; margin-right: 8px;
+      background: rgba(157, 184, 255, 0.15); border: 1px solid rgba(157, 184, 255, 0.4);
+      border-radius: 4px; text-align: center; font-weight: 600; color: #cfe0ff; }
+
+    #actBanner {
+      top: 12%; left: 50%; transform: translateX(-50%); text-align: center;
+      font-size: 42px; font-weight: 800; font-style: italic; letter-spacing: 6px; color: #fff;
+      text-shadow: 0 0 24px rgba(140, 170, 255, 0.9), 0 0 60px rgba(140, 170, 255, 0.4);
+      opacity: 0; transition: opacity 0.6s ease; white-space: nowrap;
+    }
+    #actBanner small { display: block; font-size: 15px; letter-spacing: 3px; font-weight: 400; font-style: normal; color: #aab8ff; margin-top: 6px; }
+
+    #toast {
+      top: 24px; left: 50%; transform: translateX(-50%); font-size: 16px;
+      background: rgba(10, 12, 24, 0.8); border: 1px solid rgba(255, 120, 120, 0.35);
+      padding: 8px 18px; border-radius: 8px; opacity: 0; transition: opacity 0.4s ease;
+    }
+
+    #qte {
+      top: 62%; left: 50%; transform: translateX(-50%); text-align: center;
+      opacity: 0; transition: opacity 0.3s ease;
+    }
+    #qte .label { font-size: 20px; font-weight: 700; font-style: italic; letter-spacing: 2px; color: #ffe9a8;
+      text-shadow: 0 0 18px rgba(255, 200, 80, 0.8); margin-bottom: 10px; }
+    #qte .bar { width: 380px; height: 14px; border: 1px solid rgba(255, 220, 140, 0.6);
+      border-radius: 7px; overflow: hidden; background: rgba(0,0,0,0.5); }
+    #qte .fill { height: 100%; width: 0%; background: linear-gradient(90deg, #6a8cff, #c06aff, #ffd36a); }
+
+    #result {
+      top: 40%; left: 50%; transform: translateX(-50%); text-align: center;
+      font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: 4px; opacity: 0;
+      transition: opacity 0.8s ease; text-shadow: 0 0 30px currentColor;
+    }
+    #result small { display: block; font-size: 14px; letter-spacing: 2px; margin-top: 8px; font-weight: 400; font-style: normal; color: #ccd6ff; }
+
+    #crosshair { top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 6px; height: 6px; border-radius: 50%; background: rgba(230, 240, 255, 0.85);
+      box-shadow: 0 0 8px rgba(140, 180, 255, 0.9); }
+
+    /* ===== Sparking-style HUD: barras angulares no topo ===== */
+    .hpwrap { top: 22px; width: 420px; }
+    #hpPlayer { left: 24px; }
+    #hpFoe { right: 24px; }
+    .nameplate {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 5px;
+      font-size: 15px; font-weight: 800; font-style: italic; letter-spacing: 1px;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+    }
+    #hpFoe .nameplate { flex-direction: row-reverse; }
+    .portrait {
+      width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+      font-size: 24px; background: linear-gradient(135deg, rgba(255,255,255,0.15), rgba(0,0,0,0.4));
+      background-size: cover; background-position: center;
+      border: 2px solid rgba(255,255,255,0.5); transform: skewX(-8deg);
+    }
+    #hpPlayer .portrait { border-color: #7fd4ff; box-shadow: 0 0 12px rgba(110,190,255,0.5); }
+    #hpFoe .portrait { border-color: #ff9a6a; box-shadow: 0 0 12px rgba(255,130,80,0.5); }
+    .hptrack {
+      height: 18px; transform: skewX(-14deg); border: 2px solid rgba(255,255,255,0.55);
+      background: rgba(0,0,0,0.6); overflow: hidden; position: relative;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.7);
+    }
+    #hpFoe .hptrack { transform: skewX(14deg); }
+    .hpfill { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; }
+    #hpPlayer .hpfill.lag { background: rgba(255,255,255,0.55); transition: width 0.7s ease; }
+    #hpFoe .hpfill.lag { background: rgba(255,255,255,0.55); transition: width 0.7s ease; left: auto; right: 0; }
+    #hpPlayer .hpfill.main { background: linear-gradient(90deg, #1e6adf, #59c8ff); }
+    #hpFoe .hpfill.main { left: auto; right: 0; background: linear-gradient(90deg, #ffb050, #ff4a2a); }
+    .kitrack {
+      margin-top: 4px; height: 8px; width: 78%; transform: skewX(-14deg);
+      border: 1px solid rgba(140,190,255,0.6); background: rgba(0,0,0,0.6); overflow: hidden;
+    }
+    .kifill { height: 100%; width: 100%; background: linear-gradient(90deg, #2a66ff, #9fdcff); transition: width 0.15s ease; }
+    .kilabel { font-size: 10px; font-weight: 700; font-style: italic; letter-spacing: 2px; color: #9fdcff; margin-top: 3px; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
+
+    /* ===== Contador de hits estilo Sparking ===== */
+    #hits {
+      right: 36px; top: 42%; text-align: right; opacity: 0; transition: opacity 0.2s ease;
+    }
+    #hits .num {
+      font-size: 64px; font-weight: 900; font-style: italic; color: #ffe23a;
+      text-shadow: 0 0 18px rgba(255,190,40,0.8), 3px 3px 0 rgba(0,0,0,0.7);
+    }
+    #hits .lbl {
+      font-size: 18px; font-weight: 900; font-style: italic; letter-spacing: 4px; color: #ffd23a;
+      text-shadow: 2px 2px 0 rgba(0,0,0,0.7);
+    }
+
+    /* ===== Retícula de lock-on ===== */
+    #reticle { width: 90px; height: 90px; margin-left: -45px; margin-top: -45px; top: 0; left: 0; }
+    #reticle .c { position: absolute; width: 18px; height: 18px; border-color: #ffdd44; border-style: solid; filter: drop-shadow(0 0 4px rgba(255,200,40,0.9)); transition: border-color 0.08s ease; }
+    #reticle.bf .c { border-color: #ff2030; filter: drop-shadow(0 0 10px rgba(255,20,40,1)) drop-shadow(0 0 3px #000); animation: bfPulse 0.12s ease-in-out infinite alternate; }
+    @keyframes bfPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.35); }
+    }
+    #reticle .tl { top: 0; left: 0; border-width: 3px 0 0 3px; }
+    #reticle .tr { top: 0; right: 0; border-width: 3px 3px 0 0; }
+    #reticle .bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; }
+    #reticle .br { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+
+    /* ===== Números de dano flutuantes ===== */
+    #dmgLayer { inset: 0; overflow: hidden; }
+    .dmgnum {
+      position: absolute; font-size: 26px; font-weight: 900; font-style: italic;
+      text-shadow: 2px 2px 0 rgba(0,0,0,0.8), 0 0 12px currentColor;
+      animation: dmgFloat 0.9s ease-out forwards;
+    }
+    .dmgnum.crit {
+      font-size: 44px; -webkit-text-stroke: 2px #000;
+      text-shadow: 3px 3px 0 #000, 0 0 26px currentColor, 0 0 60px rgba(255,20,40,0.8);
+      animation: dmgFloat 1.25s ease-out forwards;
+    }
+    @keyframes dmgFloat {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      15% { transform: translateY(-8px) scale(1.15); opacity: 1; }
+      100% { transform: translateY(-52px) scale(0.9); opacity: 0; }
+    }
+
+    /* ===== Tela de seleção estilo Sparking ===== */
+    #startOverlay {
+      position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at center, rgba(20,24,48,0.96), rgba(5,6,14,0.98));
+      color: #e8ecff;
+    }
+    #startOverlay h1 {
+      font-size: 44px; font-weight: 900; font-style: italic; letter-spacing: 6px; margin: 0 0 4px;
+      color: #fff; text-shadow: 0 0 30px rgba(140,170,255,0.8), 4px 4px 0 rgba(0,0,0,0.6);
+    }
+    #startOverlay .sub { color: #ffd23a; font-size: 15px; font-weight: 800; font-style: italic; letter-spacing: 4px; margin: 0 0 34px; text-shadow: 0 0 14px rgba(255,190,60,0.6); }
+    .cards { display: flex; gap: 20px; align-items: center; }
+    .card {
+      width: 220px; padding: 22px 16px 16px; cursor: pointer; text-align: center;
+      transform: skewX(-4deg); border: 3px solid rgba(255,255,255,0.35);
+      background: linear-gradient(160deg, rgba(30,34,64,0.95), rgba(10,12,26,0.95));
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .card > * { transform: skewX(4deg); }
+    .card.gojo { border-color: rgba(110,190,255,0.6); }
+    .card.sukuna { border-color: rgba(255,110,80,0.6); }
+    .card:hover { transform: skewX(-4deg) translateY(-8px) scale(1.03); }
+    .card.gojo:hover { box-shadow: 0 0 50px rgba(110,190,255,0.45); border-color: #7fd4ff; }
+    .card.sukuna:hover { box-shadow: 0 0 50px rgba(255,110,80,0.45); border-color: #ff8a6a; }
+    .card .face {
+      width: 72px; height: 72px; margin: 0 auto 12px; border-radius: 10px;
+      background-size: cover; background-position: center;
+      border: 2px solid rgba(255,255,255,0.4);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: 2px; }
+    .card.gojo h2 { color: #8fc8ff; }
+    .card.sukuna h2 { color: #ff9a7a; }
+    .card p { margin: 0; font-size: 12.5px; color: #aab4dd; line-height: 1.5; }
+    .card .tag { display: inline-block; margin-top: 14px; padding: 6px 16px; font-size: 12px; font-weight: 800;
+      font-style: italic; letter-spacing: 2px; border: 2px solid rgba(255,255,255,0.4); color: #fff; }
+    .vsbadge {
+      font-size: 34px; font-weight: 900; font-style: italic; color: #ffd23a;
+      text-shadow: 0 0 24px rgba(255,190,60,0.9), 3px 3px 0 rgba(0,0,0,0.7);
+      transform: rotate(-8deg);
+    }
+
+    /* ===== Letterbox das cinemáticas ===== */
+    .letterbox {
+      position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 15;
+      transition: height 0.35s ease;
+    }
+    #letterTop { top: 0; }
+    #letterBottom { bottom: 0; }
+    .letterbox.on { height: 11vh; }
+
+    /* ===== Splash VS antes da luta ===== */
+    #vsSplash {
+      position: fixed; inset: 0; z-index: 18; display: none; align-items: center; justify-content: center;
+      background: linear-gradient(105deg, rgba(20,60,160,0.4) 0%, rgba(0,0,0,0.85) 46%, rgba(0,0,0,0.85) 54%, rgba(200,40,20,0.4) 100%);
+      color: #fff;
+    }
+    #vsSplash .plate {
+      font-size: 38px; font-weight: 900; font-style: italic; letter-spacing: 3px;
+      padding: 14px 30px; transform: skewX(-8deg); border: 3px solid rgba(255,255,255,0.6);
+      text-shadow: 3px 3px 0 rgba(0,0,0,0.7);
+    }
+    #vsSplash .left { background: linear-gradient(160deg, rgba(30,90,220,0.8), rgba(10,20,60,0.9)); margin-right: 30px; }
+    #vsSplash .right { background: linear-gradient(160deg, rgba(200,60,30,0.8), rgba(60,10,10,0.9)); margin-left: 30px; }
+    #vsSplash .vs { font-size: 60px; font-weight: 900; font-style: italic; color: #ffd23a; text-shadow: 0 0 30px rgba(255,190,60,0.9), 4px 4px 0 rgba(0,0,0,0.8); }
+    #vsSplash .round {
+      position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%);
+      font-size: 22px; font-weight: 900; font-style: italic; letter-spacing: 6px;
+      color: #fff; text-shadow: 0 0 18px rgba(255,255,255,0.7), 3px 3px 0 rgba(0,0,0,0.8);
+      opacity: 0;
+    }
+    /* Animação de entrada das placas */
+    #vsSplash .left, #vsSplash .right, #vsSplash .vs { opacity: 0; }
+    #vsSplash.show .left { animation: vsInL 0.45s cubic-bezier(.2,.9,.3,1.15) forwards; }
+    #vsSplash.show .right { animation: vsInR 0.45s cubic-bezier(.2,.9,.3,1.15) forwards; }
+    #vsSplash.show .vs { animation: vsPop 0.4s 0.35s cubic-bezier(.2,.9,.3,1.4) forwards; }
+    #vsSplash.show .round { animation: vsFade 0.5s 0.7s ease forwards; }
+    @keyframes vsInL {
+      from { transform: skewX(-8deg) translateX(-120vw); opacity: 1; }
+      to { transform: skewX(-8deg) translateX(0); opacity: 1; }
+    }
+    @keyframes vsInR {
+      from { transform: skewX(-8deg) translateX(120vw); opacity: 1; }
+      to { transform: skewX(-8deg) translateX(0); opacity: 1; }
+    }
+    @keyframes vsPop {
+      from { transform: rotate(-8deg) scale(0); opacity: 1; }
+      to { transform: rotate(-8deg) scale(1); opacity: 1; }
+    }
+    @keyframes vsFade {
+      from { opacity: 0; letter-spacing: 14px; }
+      to { opacity: 1; letter-spacing: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div class="ui" id="crosshair"></div>
+
+  <div class="ui hpwrap" id="hpPlayer">
+    <div class="nameplate"><span class="portrait">&#128523;</span><span class="pname">GOJO SATORU</span></div>
+    <div class="hptrack"><div class="hpfill lag"></div><div class="hpfill main"></div></div>
+    <div class="kitrack"><div class="kifill"></div></div>
+    <div class="kilabel">ENERGIA AMALDIÇOADA</div>
+  </div>
+  <div class="ui hpwrap" id="hpFoe">
+    <div class="nameplate"><span class="pname">RYOMEN SUKUNA</span><span class="portrait">&#128121;</span></div>
+    <div class="hptrack"><div class="hpfill lag"></div><div class="hpfill main"></div></div>
+  </div>
+
+  <div class="ui" id="hits"><div class="num">0</div><div class="lbl">HITS</div></div>
+
+  <div class="ui" id="reticle" style="display:none">
+    <div class="c tl"></div><div class="c tr"></div><div class="c bl"></div><div class="c br"></div>
+  </div>
+
+  <div class="ui" id="dmgLayer"></div>
+
+  <div class="ui" id="help"></div>
+
+  <div class="ui" id="actBanner"></div>
+  <div class="ui" id="toast"></div>
+  <div class="ui" id="qte">
+    <div class="label">DOMAIN CLASH — aperte ESPAÇO!</div>
+    <div class="bar"><div class="fill"></div></div>
+  </div>
+  <div class="ui" id="result"></div>
+
+  <div class="letterbox" id="letterTop"></div>
+  <div class="letterbox" id="letterBottom"></div>
+
+  <div id="vsSplash">
+    <div class="plate left" id="vsLeft">GOJO</div>
+    <div class="vs">VS</div>
+    <div class="plate right" id="vsRight">SUKUNA</div>
+    <div class="round" id="vsRound">ROUND 1</div>
+  </div>
+
+  <div id="startOverlay">
+    <h1>JUJUTSU KAISEN</h1>
+    <p class="sub">SHINJUKU SHOWDOWN — SELECIONE SEU LUTADOR</p>
+    <div class="cards">
+      <div class="card gojo" data-char="gojo">
+        <div class="face">&#128523;</div>
+        <h2>GOJO SATORU</h2>
+        <p>O mais forte. Infinity, Lapse: Azul, Reversal: Vermelho, Hollow: Roxo e o Unlimited Void.</p>
+        <span class="tag">JOGAR COM GOJO</span>
+      </div>
+      <div class="vsbadge">VS</div>
+      <div class="card sukuna" data-char="sukuna">
+        <div class="face">&#128121;</div>
+        <h2>RYOMEN SUKUNA</h2>
+        <p>O Rei das Maldições. Dismantle, Cleave, a flecha de fogo Fuga e o Malevolent Shrine.</p>
+        <span class="tag">JOGAR COM SUKUNA</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
